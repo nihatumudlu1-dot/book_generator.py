@@ -1,0 +1,64 @@
+import re
+from collections import Counter
+from pathlib import Path
+
+SAMPLE_CHAPTERS = {
+    "01_giris.md": (
+        "# Fəsil 1: Giriş\n\n"
+        "Bu fəsildə əsas anlayışlar, qısa nümunələr və qeydlər toplanır.\n"
+        "Python ilə mətn emalı böyük kitabları idarə etməyi asanlaşdırır.\n"
+    ),
+    "02_metodlar.md": (
+        "# Fəsil 2: Metodlar və Qeydlər\n\n"
+        "Hər fəslin sonunda 3 açar söz saxlamaq təkrar zamanı vaxta qənaət edir.\n"
+        "Markdown formatı həm oxunaqlıdır, həm də GitHub-da səliqəli görünür.\n"
+    ),
+}
+
+STOP_WORDS = {
+    "və", "bu", "bir", "ilə", "da", "də", "üçün", "ki", "həm", "də",
+    "olan", "ən", "daha", "hər", "o", "in", "to", "the", "and",
+}
+
+
+def prepare_chapters_dir(chapters_dir: Path) -> None:
+    chapters_dir.mkdir(parents=True, exist_ok=True)
+    for filename, content in SAMPLE_CHAPTERS.items():
+        target = chapters_dir / filename
+        if not target.exists():
+            target.write_text(content, encoding="utf-8")
+
+
+def extract_keywords(text: str, top_n: int = 5) -> list[str]:
+    words = re.findall(r"[a-zA-ZəöüğıçşƏÖÜĞIÇŞ]{3,}", text.lower())
+    filtered = [w for w in words if w not in STOP_WORDS]
+    return [word for word, _ in Counter(filtered).most_common(top_n)]
+
+
+def build_book_and_index(chapters_dir: Path = Path("chapters")) -> None:
+    prepare_chapters_dir(chapters_dir)
+    files = sorted(chapters_dir.glob("*.md"))
+
+    full_parts: list[str] = ["# Tam Kitab", "", "**Müəllif:** Umudlu Nihat", "", "---", ""]
+    index_lines: list[str] = [
+        "# Kitab İndeksi və Açar Sözlər",
+        "",
+        "| Fayl | Söz sayı | Açar sözlər |",
+        "| :--- | :---: | :--- |",
+    ]
+
+    for file_path in files:
+        content = file_path.read_text(encoding="utf-8").strip()
+        word_count = len(content.split())
+        keywords = ", ".join(extract_keywords(content)) or "—"
+
+        index_lines.append(f"| `{file_path.name}` | {word_count} | {keywords} |")
+        full_parts.extend([content, "", "---", ""])
+
+    Path("FULL_BOOK.md").write_text("\n".join(full_parts).strip() + "\n", encoding="utf-8")
+    Path("INDEX.md").write_text("\n".join(index_lines).strip() + "\n", encoding="utf-8")
+    print(f"Hazırdır: {len(files)} fəsil birləşdirildi (FULL_BOOK.md, INDEX.md).")
+
+
+if __name__ == "__main__":
+    build_book_and_index()
